@@ -22,7 +22,7 @@ $Links = @(
 $script:Progress = { param($text) }
 
 # ---------- дані локалізації ----------
-# Типи записів: 0 – латка сирого файлу, 1 – латка зони, 2 – новий файл, 3 – заміна з резервною копією, 4 – ресурс інсталятора
+# Типи записів: 1 – латка зони, 2 – новий файл, 3 – заміна з резервною копією, 4 – ресурс інсталятора
 function Read-Payload {
     if (-not (Test-Path -LiteralPath $DataFile)) {
         throw "Не знайдено файл WaW-Ukrainian.dat.`nРозпакуйте архів повністю й запустіть інсталятор з розпакованої теки."
@@ -35,19 +35,19 @@ function Read-Payload {
         $list = [Collections.Generic.List[object]]::new()
         $count = $r.ReadInt32()
         for ($i = 0; $i -lt $count; $i++) {
-            $rec = [pscustomobject]@{ Kind = [int]$r.ReadByte(); Path = ''; Patches = @(); Data = $null; OldAdler = [uint32]0; NewAdler = [uint32]0 }
+            $rec = [pscustomobject]@{ Kind = [int]$r.ReadByte(); Path = ''; Patches = @(); Data = $null; OldAdler = [uint32]0; NewAdler = [uint32]0; OldHash = ''; NewHash = '' }
             $rec.Path = [Text.Encoding]::UTF8.GetString($r.ReadBytes($r.ReadUInt16())).Replace('/', '\')
-            if ($rec.Kind -le 1) {
+            if ($rec.Kind -eq 1) {
                 $n = $r.ReadInt32()
                 $rec.Patches = @(for ($k = 0; $k -lt $n; $k++) {
                     $offset = $r.ReadInt32()
                     $length = $r.ReadInt32()
                     [pscustomobject]@{ Offset = $offset; Old = $r.ReadBytes($length); New = $r.ReadBytes($length) }
                 })
-                if ($rec.Kind -eq 1) {
-                    $rec.OldAdler = $r.ReadUInt32()
-                    $rec.NewAdler = $r.ReadUInt32()
-                }
+                $rec.OldAdler = $r.ReadUInt32()
+                $rec.NewAdler = $r.ReadUInt32()
+                $rec.OldHash = [BitConverter]::ToString($r.ReadBytes(32))
+                $rec.NewHash = [BitConverter]::ToString($r.ReadBytes(32))
             }
             else { $rec.Data = $r.ReadBytes($r.ReadInt32()) }
             $list.Add($rec)
@@ -87,59 +87,46 @@ function Test-Installed($records, [string]$game) {
     return $false
 }
 
-function Test-Bytes([byte[]]$buffer, [int]$offset, [byte[]]$what) {
-    if ($offset + $what.Length -gt $buffer.Length) { return $false }
-    for ($i = 0; $i -lt $what.Length; $i++) { if ($buffer[$offset + $i] -ne $what[$i]) { return $false } }
-    return $true
-}
-
-function Read-GameData($rec, [byte[]]$file) {
-    if ($rec.Kind -eq 1) { return , (Expand-Zone $file) }
-    return , $file
+function Get-Hash([byte[]]$data) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { return [BitConverter]::ToString($sha.ComputeHash($data)) }
+    finally { $sha.Dispose() }
 }
 
 function Write-GameFile([string]$path, [byte[]]$bytes) {
     $tmp = "$path.ukr-tmp"
     [IO.File]::WriteAllBytes($tmp, $bytes)
-    [IO.File]::Copy($tmp, $path, $true)
-    [IO.File]::Delete($tmp)
+    [IO.File]::Replace($tmp, $path, $null)
 }
 
 # $toUkrainian: $true – ставимо нові байти, $false – повертаємо старі.
-# Спершу перевірка всіх файлів, потім запис: гра не лишиться напівзалатаною.
+# Спершу перевірка всіх файлів цілком (SHA-256 розпакованої зони), потім запис: гра не лишиться напівзалатаною.
 function Invoke-Patches($records, [string]$game, [bool]$toUkrainian) {
     $plan = [Collections.Generic.List[object]]::new()
     foreach ($rec in $records) {
-        if ($rec.Kind -gt 1) { continue }
+        if ($rec.Kind -ne 1) { continue }
         & $script:Progress "Перевірка: $($rec.Path)"
         $path = Join-Path $game $rec.Path
         if (-not (Test-Path -LiteralPath $path)) { throw "Не знайдено файл гри: $($rec.Path)" }
-        $data = Read-GameData $rec ([IO.File]::ReadAllBytes($path))
-        $from = 0
-        $to = 0
-        foreach ($p in $rec.Patches) {
-            if ($toUkrainian) { $src = $p.Old; $dst = $p.New } else { $src = $p.New; $dst = $p.Old }
-            if (Test-Bytes $data $p.Offset $src) { $from++ }
-            elseif (Test-Bytes $data $p.Offset $dst) { $to++ }
-            else {
-                throw "Ця версія файлу не підтримується: $($rec.Path)`nПотрібна Call of Duty: World at War версії 1.7 з англійською мовою.`nЯкщо локалізацію вже ставили, а потім файли гри перевіряли чи оновлювали, перевірте їх ще раз (Steam або лаунчер) і встановіть знову."
-            }
+        $hash = Get-Hash (Expand-Zone ([IO.File]::ReadAllBytes($path)))
+        $from = $(if ($toUkrainian) { $rec.OldHash } else { $rec.NewHash })
+        $to = $(if ($toUkrainian) { $rec.NewHash } else { $rec.OldHash })
+        if ($hash -eq $from) { $plan.Add($rec) }
+        elseif ($hash -ne $to) {
+            throw "Ця версія файлу не підтримується: $($rec.Path)`nПотрібна Call of Duty: World at War версії 1.7 з англійською мовою.`nЯкщо локалізацію вже ставили, а потім файли гри перевіряли чи оновлювали, перевірте їх ще раз (Steam або лаунчер) і встановіть знову."
         }
-        if ($from -gt 0 -and $to -gt 0) { throw "Файл змінено частково: $($rec.Path)" }
-        if ($from -gt 0) { $plan.Add($rec) }
     }
     foreach ($rec in $plan) {
         & $script:Progress ($(if ($toUkrainian) { 'Встановлення: ' } else { 'Відновлення: ' }) + $rec.Path)
         $path = Join-Path $game $rec.Path
         $file = [IO.File]::ReadAllBytes($path)
-        $data = Read-GameData $rec $file
-        $changes = foreach ($p in $rec.Patches) {
-            if ($toUkrainian) { [pscustomobject]@{ Offset = $p.Offset; From = $p.Old; To = $p.New } }
-            else { [pscustomobject]@{ Offset = $p.Offset; From = $p.New; To = $p.Old } }
+        $data = Expand-Zone $file
+        foreach ($p in $rec.Patches) {
+            $bytes = $(if ($toUkrainian) { $p.New } else { $p.Old })
+            [Array]::Copy($bytes, 0, $data, $p.Offset, $bytes.Length)
         }
-        foreach ($c in $changes) { [Array]::Copy($c.To, 0, $data, $c.Offset, $c.To.Length) }
-        if ($rec.Kind -eq 1) { Write-GameFile $path (Compress-Zone $file $data $(if ($toUkrainian) { $rec.NewAdler } else { $rec.OldAdler })) }
-        else { Write-GameFile $path $data }
+        if ((Get-Hash $data) -ne $(if ($toUkrainian) { $rec.NewHash } else { $rec.OldHash })) { throw "Не вдалося змінити файл: $($rec.Path)" }
+        Write-GameFile $path (Compress-Zone $file $data $(if ($toUkrainian) { $rec.NewAdler } else { $rec.OldAdler }))
     }
 }
 

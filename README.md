@@ -4,11 +4,14 @@
 
 Повна українська локалізація Call of Duty: World at War для ПК.
 
-**Версія:** 1.1.0 · **Гра:** 1.7 · **Автор:** Stepovyk
+**Версія:** 1.1.0  
+**Гра:** 1.7, будь-яке видання  
+**Автор:** Stepovyk
 
 **[Завантажити інсталятор](../../releases/latest)**
 
-Усі мої переклади: [stepovyk.github.io](https://stepovyk.github.io) · новини: [Telegram](https://t.me/stepovyk_ua)
+Усі мої переклади: [stepovyk.github.io](https://stepovyk.github.io)  
+Новини: [Telegram](https://t.me/stepovyk_ua)
 
 [English below](#english)
 
@@ -72,6 +75,7 @@ A complete Ukrainian localization of Call of Duty: World at War (PC, v1.7): menu
 
 **Install:** download `WaW-Ukrainian-1.1.0.zip` from [Releases](../../releases/latest), unpack it, close the game, run `WaW-Ukrainian-Setup.cmd`, pick the game folder and press «Встановити» (Install). Press «Видалити» (Remove) to restore English. Works with any v1.7 copy: Steam, retail, CB Launcher or Plutonium – the game executable is not touched. The installer is a plain, readable PowerShell script that ships no game files: it patches your own fastfiles in place, verifies them first and can revert every change. Plutonium / CB Launcher users: a game file verification restores English, just install again afterwards. Remove v1.0 with its own installer before installing this one.
 
-More Ukrainian translations: [stepovyk.github.io](https://stepovyk.github.io) · [Telegram](https://t.me/stepovyk_ua)
+More Ukrainian translations: [stepovyk.github.io](https://stepovyk.github.io)  
+News: [Telegram](https://t.me/stepovyk_ua)
 
 Unofficial fan project, not affiliated with Activision or Treyarch. Code and translation – MIT, see [LICENSE](LICENSE).

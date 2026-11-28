@@ -58,6 +58,8 @@ def picked_runs(raw):
 
 def layout(run):
     """Відносні адреси вбудованих рядків прогону: [(адреса, 'v'|'n', запис)], розмір."""
+    if any(e['vp'] == SAVE for e in run):
+        raise SystemExit('прогін із записом SAVE не підтримується')
     out, mem = [], 0
     for e in run:
         if e['vp'] == INLINE:
@@ -86,17 +88,22 @@ def foreign_targets(raw, runs):
 
 
 def find_base(run, lay, ft):
-    """Адреса прогону в пам'яті: за власними посиланнями записів, інакше за чітким піком зовнішніх посилань."""
+    """Адреса прогону в пам'яті: за власними посиланнями записів (нічию розв'язують зовнішні посилання), інакше за чітким піком зовнішніх."""
     starts = np.array([r for r, _, _ in lay], dtype=np.int64)
     own = [target(e['vp']) for e in run if target(e['vp']) is not None]
     votes = collections.Counter()
     for t in own:
         for r in starts[starts <= t]:
             votes[t - int(r)] += 1
-    top = votes.most_common(2) + [(None, 0), (None, 0)]
-    if top[0][1] >= 2 and top[0][1] > top[1][1]:
-        return top[0][0]
     t, _ = ft
+    top = votes.most_common()
+    if top and top[0][1] >= 2:
+        tied = [b for b, n in top if n == top[0][1]]
+        if len(tied) == 1:
+            return tied[0]
+        hits = sorted(((int(np.isin(b + starts, t).sum()), b) for b in tied), reverse=True)
+        if hits[0][0] > hits[1][0]:
+            return hits[0][1]
     lim = run[0]['pos']
     cnt = np.zeros(lim + 1, np.int32)
     for r in starts:
@@ -348,11 +355,13 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
                 new_sources.setdefault(it['value'], ('addr', it['vaddr']))
         for r, k, e in lay:
             earlier['old'].add(base + r)
-    kept = [it['e']['name'] for it in items if it['keep'] is not None and it['e']['name'] in table]
+    kept = [it['e']['name'] for it in items if it['keep'] is not None]
+    if kept:
+        raise SystemExit(f'{name}: посилання на рядки поза прогоном лишилися б без перевірки: {kept[:5]}')
     held = [it['e']['name'] for it in items if it['av'] and it['av'][1] >= held_from and IDENT.fullmatch(it['e']['value']) and it['e']['name'] in table
             and table[it['e']['name']] != it['e']['value']]
     padded = sum(it['pad'] for it in seq)
-    return bytes(out), new_sources, {'run': name, 'base': base, 'anchors': len(hits), 'kept': kept,
+    return bytes(out), new_sources, {'run': name, 'base': base, 'anchors': len(hits),
                                      'held': held, 'padded': padded, 'tight': tight, 'held_from': held_from}
 
 
@@ -424,7 +433,7 @@ def verify(old_raw, new_raw, table, report):
     diff = (np.frombuffer(old_raw, np.uint8) != np.frombuffer(new_raw, np.uint8)) & ~inside
     if diff.any():
         problems.append(f'змінено {int(diff.sum())} байтів поза прогонами')
-    skip = {n for rep in report for n in rep['kept'] + rep['held']}
+    skip = {n for rep in report for n in rep['held']}
     ft = foreign_targets(new_raw, new_runs)
     strings = {}
     bases = []

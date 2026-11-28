@@ -9,17 +9,17 @@
 WaW-Ukrainian.dat:
   b'WAWUA2' u32 кількість_записів, далі записи:
   u8 тип, u16 довжина шляху, шлях (utf-8, відносно теки гри)
-    тип 0 – латка сирого файлу, тип 1 – латка розпакованої зони (.ff):
+    тип 1 – латка розпакованої зони (.ff):
         u32 кількість латок, далі [u32 зсув, u32 довжина, старі байти, нові байти];
-        для зони ще u32 Adler-32 оригінальних і u32 Adler-32 нових розпакованих даних
+        далі u32 Adler-32 оригінальних, u32 Adler-32 нових, SHA-256 оригінальних, SHA-256 нових розпакованих даних
     тип 2 – новий файл (у грі його немає): u32 розмір, дані
     тип 3 – заміна файлу з резервною копією (localization.txt): u32 розмір, дані
     тип 4 – ресурс самого інсталятора (banner.png, icon.png), у гру не ставиться: u32 розмір, дані
-Латки зберігають і старі байти: інсталятор перевіряє, що латає саме ту версію гри, а видалення
+Інсталятор перевіряє SHA-256 усієї розпакованої зони, тож латає лише ту саму версію гри, а видалення
 повертає старі байти назад без резервних копій великих файлів.
 
 python tools/make_release.py   (після tools/build.py)"""
-import sys, struct, zlib, pathlib, zipfile
+import sys, struct, zlib, hashlib, pathlib, zipfile
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from paths import ROOT, REPLACED, ADDED, original, built
 
@@ -71,7 +71,7 @@ def pack():
             print(f'заміна   {rel}')
             continue
         body = b''.join(struct.pack('<II', off, len(o)) + o + n for off, o, n in patches)
-        body += struct.pack('<II', zlib.adler32(ro), zlib.adler32(rn))
+        body += struct.pack('<II', zlib.adler32(ro), zlib.adler32(rn)) + hashlib.sha256(ro).digest() + hashlib.sha256(rn).digest()
         records.append(record(kind, rel, struct.pack('<I', len(patches)) + body))
         print(f'латка    {rel}: {len(patches)} місць, {sum(len(o) for _, o, _ in patches)} байтів')
     for rel in ADDED:

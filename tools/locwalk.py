@@ -91,10 +91,9 @@ def resolve(runs):
                 b = m - r
                 if b >= 0:
                     votes[b] += 1
-        if votes:
-            b, n = votes.most_common(1)[0]
-            if n >= 2 or len(refs) == 1:
-                bases[i] = b
+        top = votes.most_common(2) + [(None, 0)]
+        if top[0][1] > top[1][1] and (top[0][1] >= 2 or len(refs) == 1):
+            bases[i] = top[0][0]
     table = {}
     for i, b in enumerate(bases):
         if b is not None:
