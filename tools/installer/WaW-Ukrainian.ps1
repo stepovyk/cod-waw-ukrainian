@@ -96,7 +96,11 @@ function Get-Hash([byte[]]$data) {
 function Write-GameFile([string]$path, [byte[]]$bytes) {
     $tmp = "$path.ukr-tmp"
     [IO.File]::WriteAllBytes($tmp, $bytes)
-    [IO.File]::Replace($tmp, $path, $null)
+    try { [IO.File]::Replace($tmp, $path, $null) }
+    catch {
+        [IO.File]::Copy($tmp, $path, $true)
+        [IO.File]::Delete($tmp)
+    }
 }
 
 # $toUkrainian: $true – ставимо нові байти, $false – повертаємо старі.
