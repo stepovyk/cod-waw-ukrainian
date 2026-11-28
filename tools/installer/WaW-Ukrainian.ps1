@@ -1,6 +1,7 @@
 # Інсталятор української локалізації Call of Duty: World at War.
-# Латає файли гри гравця на місці (латки містять старі й нові байти), додає власні файли локалізації,
-# а видалення повертає старі байти. Файлів Activision інсталятор не містить.
+# Латає архіви гри гравця на місці (латки містять старі й нові байти), додає власні файли локалізації,
+# а видалення повертає старі байти. Exe гри не змінюється, тож годиться будь-яка збірка 1.7
+# (Steam, диск, CB Launcher, Plutonium). Файлів Activision інсталятор не містить.
 # Звичайний відкритий скрипт PowerShell без компільованих програм: увесь код видно.
 #
 # Запуск: WaW-Ukrainian-Setup.cmd (вікно) або тихо:
@@ -21,20 +22,20 @@ $Links = @(
 $script:Progress = { param($text) }
 
 # ---------- дані локалізації ----------
-# Типи записів: 0 – латка exe, 1 – латка зони, 2 – новий файл, 3 – заміна з резервною копією, 4 – ресурс інсталятора
+# Типи записів: 0 – латка сирого файлу, 1 – латка зони, 2 – новий файл, 3 – заміна з резервною копією, 4 – ресурс інсталятора
 function Read-Payload {
     if (-not (Test-Path -LiteralPath $DataFile)) {
         throw "Не знайдено файл WaW-Ukrainian.dat.`nРозпакуйте архів повністю й запустіть інсталятор з розпакованої теки."
     }
     $r = [IO.BinaryReader]::new([IO.File]::OpenRead($DataFile))
     try {
-        if ([Text.Encoding]::ASCII.GetString($r.ReadBytes(6)) -ne 'WAWUA1') {
+        if ([Text.Encoding]::ASCII.GetString($r.ReadBytes(6)) -ne 'WAWUA2') {
             throw 'Пошкоджений файл WaW-Ukrainian.dat. Завантажте архів ще раз.'
         }
         $list = [Collections.Generic.List[object]]::new()
         $count = $r.ReadInt32()
         for ($i = 0; $i -lt $count; $i++) {
-            $rec = [pscustomobject]@{ Kind = [int]$r.ReadByte(); Path = ''; Patches = @(); Data = $null }
+            $rec = [pscustomobject]@{ Kind = [int]$r.ReadByte(); Path = ''; Patches = @(); Data = $null; OldAdler = [uint32]0; NewAdler = [uint32]0 }
             $rec.Path = [Text.Encoding]::UTF8.GetString($r.ReadBytes($r.ReadUInt16())).Replace('/', '\')
             if ($rec.Kind -le 1) {
                 $n = $r.ReadInt32()
@@ -43,6 +44,10 @@ function Read-Payload {
                     $length = $r.ReadInt32()
                     [pscustomobject]@{ Offset = $offset; Old = $r.ReadBytes($length); New = $r.ReadBytes($length) }
                 })
+                if ($rec.Kind -eq 1) {
+                    $rec.OldAdler = $r.ReadUInt32()
+                    $rec.NewAdler = $r.ReadUInt32()
+                }
             }
             else { $rec.Data = $r.ReadBytes($r.ReadInt32()) }
             $list.Add($rec)
@@ -117,7 +122,7 @@ function Invoke-Patches($records, [string]$game, [bool]$toUkrainian) {
             if (Test-Bytes $data $p.Offset $src) { $from++ }
             elseif (Test-Bytes $data $p.Offset $dst) { $to++ }
             else {
-                throw "Ця версія файлу не підтримується: $($rec.Path)`nПотрібна Call of Duty: World at War версії 1.7 з англійською мовою."
+                throw "Ця версія файлу не підтримується: $($rec.Path)`nПотрібна Call of Duty: World at War версії 1.7 з англійською мовою.`nЯкщо локалізацію вже ставили, а потім файли гри перевіряли чи оновлювали, перевірте їх ще раз (Steam або лаунчер) і встановіть знову."
             }
         }
         if ($from -gt 0 -and $to -gt 0) { throw "Файл змінено частково: $($rec.Path)" }
@@ -133,7 +138,7 @@ function Invoke-Patches($records, [string]$game, [bool]$toUkrainian) {
             else { [pscustomobject]@{ Offset = $p.Offset; From = $p.New; To = $p.Old } }
         }
         foreach ($c in $changes) { [Array]::Copy($c.To, 0, $data, $c.Offset, $c.To.Length) }
-        if ($rec.Kind -eq 1) { Write-GameFile $path (Compress-Zone $file $data (Update-Adler $file $data.Length $changes)) }
+        if ($rec.Kind -eq 1) { Write-GameFile $path (Compress-Zone $file $data $(if ($toUkrainian) { $rec.NewAdler } else { $rec.OldAdler })) }
         else { Write-GameFile $path $data }
     }
 }
@@ -158,7 +163,17 @@ function Set-ClassNames([bool]$toUkrainian) {
     }
 }
 
+function Test-OldVersion([string]$game) {
+    foreach ($name in 'localized_common.ff', 'localized_ukrainian_mp.ff') {
+        if (Test-Path -LiteralPath (Join-Path $game "zone\english\$name")) { return $true }
+    }
+    return $false
+}
+
 function Install-Localization($records, [string]$game) {
+    if (Test-OldVersion $game) {
+        throw "Знайдено попередню версію українізатора (1.0).`nСпершу видаліть її тим самим інсталятором (кнопка «Видалити»), а тоді встановіть цю."
+    }
     Invoke-Patches $records $game $true
     foreach ($rec in $records) {
         if ($rec.Kind -ne 2 -and $rec.Kind -ne 3) { continue }
@@ -202,6 +217,12 @@ function Find-Game {
     $candidates = [Collections.Generic.List[string]]::new()
     $candidates.Add($PSScriptRoot)
     $candidates.Add((Split-Path -Parent $PSScriptRoot))
+    try {
+        $config = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Plutonium\config.json'
+        $t4 = (Get-Content -LiteralPath $config -Raw -ErrorAction Stop | ConvertFrom-Json).t4Path
+        if ($t4) { $candidates.Add($t4) }
+    }
+    catch { }
     $keys = @(
         @('HKLM:\SOFTWARE\WOW6432Node\Activision\Call of Duty WAW', 'InstallPath'),
         @('HKLM:\SOFTWARE\Activision\Call of Duty WAW', 'InstallPath'),
@@ -235,7 +256,7 @@ function Test-CanWrite([string]$game) {
 }
 
 function Test-GameRunning {
-    return [bool](Get-Process -Name 'CoDWaW', 'CoDWaWmp' -ErrorAction SilentlyContinue)
+    return [bool](Get-Process -Name 'CoDWaW', 'CoDWaWmp', 'plutonium-bootstrapper-win32' -ErrorAction SilentlyContinue)
 }
 
 # Помилки .NET приходять загорнутими: беремо першопричину й пояснюємо її людською мовою

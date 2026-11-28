@@ -1,6 +1,6 @@
 # Запуск гри у вікні з журналом консолі (для перевірки локалізації)
 param([string]$Extra = '')
-$g = 'C:\FOLDER\Games\Call-of-Duty-World-at-War-AnkerGames'
+$g = 'C:\DEO\Other\Call of Duty\waw_game_files'
 Get-Process CoDWaW -ErrorAction SilentlyContinue | ForEach-Object { $_.CloseMainWindow() | Out-Null }
 Start-Sleep 2
 Remove-Item "$g\main\console.log" -ErrorAction SilentlyContinue

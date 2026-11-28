@@ -2,10 +2,11 @@
 Такі рядки лежать усередині зон меню, тому правляться на місці: новий текст доповнюється пробілами
 до тієї ж довжини в байтах, щоб структура fastfile не змінилася. Вирівнювання пробілами залежить від
 того, як елемент вирівняно в меню: 'r' – пробіли зліва, 'l' – справа, 'c' – порівну.
-Кандидатів знайдено пошуком англійських фраз у розпакованих зонах (не записи локалізації)."""
+Кандидатів знайдено пошуком англійських фраз у розпакованих зонах; рядки записів локалізації не чіпаються."""
 import sys, zlib, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 from paths import OUT, original
+import relink
 
 LITERALS = [
     # (англійською, українською, вирівнювання)
@@ -37,8 +38,10 @@ def pad(text, size, align):
 def main():
     table = {en: (uk, al) for en, uk, al in LITERALS}
     for zone, items in ZONES.items():
-        src = original(f'zone/english/{zone}.ff').read_bytes()
+        built = OUT / f'{zone}.ff'
+        src = (built if built.exists() else original(f'zone/english/{zone}.ff')).read_bytes()
         raw = bytearray(zlib.decompress(src[12:]))
+        runs = [(r[0]['pos'], r[-1]['end']) for r in relink.picked_runs(bytes(raw))]
         total = 0
         for en in items:
             uk, al = table[en]
@@ -47,7 +50,7 @@ def main():
             assert len(new) == len(old)
             pos, n = 0, 0
             while (pos := raw.find(old + b'\0', pos)) != -1:
-                if pos and raw[pos - 1] in (0, 0xFF):  # початок рядка, а не частина іншого
+                if pos and raw[pos - 1] in (0, 0xFF) and not any(a <= pos < b for a, b in runs):
                     raw[pos:pos + len(old)] = new
                     n += 1
                 pos += len(old)

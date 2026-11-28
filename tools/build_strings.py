@@ -1,21 +1,19 @@
-"""Збирає архіви з українськими рядками.
+"""Українські рядки – прямо в архівах гри, на місці англійських (tools/relink.py).
 
-- localized_common.ff – кампанія, кооператив, зомбі, меню, титри (CoDWaW.exe);
-- localized_ukrainian_mp.ff – мультиплеєр (CoDWaWmp.exe);
-- рядки з однаковою назвою, але різним текстом на різних зомбі-картах, правляться на місці
-  в архівах цих карт тим самим числом байтів (симетричне доповнення пробілами), тож структура не зсувається.
+Exe гри не змінюється, власних архівів немає: переклад працює з будь-якою збіркою 1.7
+(Steam, диск, CB Launcher, Plutonium). Кожна зона після переписування розбирається заново
+й звіряється з перекладом; поза рядками записів жоден байт не змінюється.
+Звіт (доповнення пробілами, рядки, що лишилися оригінальними) – work/relink_report.json.
 """
-import json, glob, struct, zlib, pathlib, sys, collections
+import collections, glob, json, pathlib, sys, zlib
 
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-import ffwrite, locwalk
-
+import relink
 from paths import OUT, original
 
-
-def is_mp(zone):
-    return zone in ('localized_code_post_gfx_mp', 'localized_common_mp') or zone.startswith('mp_')
+# посилання на рядок поза записами, оригінальний текст якого відомий і перекладений (див. data/batches)
+FORCE_INLINE = frozenset({'ZOMBIE_WEAPON_MOSIN_B_200'})
 
 
 def encode(text, key):
@@ -25,75 +23,48 @@ def encode(text, key):
         raise SystemExit(f'{key}: символ поза шрифтом: {e}')
 
 
-def load():
+def tables():
     src, uk = {}, {}
     for f in sorted(glob.glob(str(ROOT / 'data/batches/*.json'))):
-        src.update(json.load(open(f, encoding='utf-8')))
+        src.update(json.loads(pathlib.Path(f).read_text(encoding='utf-8')))
     for f in sorted(glob.glob(str(ROOT / 'data/uk/*.json'))):
-        uk.update(json.load(open(f, encoding='utf-8')))
+        uk.update(json.loads(pathlib.Path(f).read_text(encoding='utf-8')))
     missing = set(src) - set(uk)
     if missing:
         raise SystemExit(f'бракує перекладів: {sorted(missing)[:10]}')
-    return src, uk
+    out = collections.defaultdict(dict)
+    for key, item in src.items():
+        for zone in item['zones']:
+            out[zone][key.split('@')[0]] = encode(uk[key], key)
+    return out
+
+
+def source(zone):
+    built = OUT / f'{zone}.ff'
+    return built if built.exists() else original(f'zone/english/{zone}.ff')
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    src, uk = load()
-    sp, mp = {}, {}
-    per_zone = collections.defaultdict(dict)  # архів -> англ. текст -> укр. (для правок на місці)
-    for key, item in src.items():
-        name = key.split('@')[0]
-        value = encode(uk[key], key)
-        zones = item['zones']
-        if '@' in key and not any(is_mp(z) for z in zones) and any('zombie' in z for z in zones):
-            # рядок, що різниться між зомбі-картами: лише на місці
-            for z in zones:
-                per_zone[z][item['en']] = value
-            continue
-        if any(not is_mp(z) for z in zones):
-            sp[name] = value
-        if any(is_mp(z) for z in zones):
-            mp[name] = value
-    # назви, що мають варіанти лише в межах зомбі-карт, не повинні потрапити до загального архіву
-    zombie_only = {k.split('@')[0] for k, it in src.items() if '@' in k and any('zombie' in z for z in it['zones'])}
-    for n in zombie_only:
-        sp.pop(n, None)
+    report = {}
+    for zone, table in sorted(tables().items()):
+        data = source(zone).read_bytes()
+        head, raw = relink.unzone(data)
+        try:
+            new, rep = relink.relink(raw, table, zone, FORCE_INLINE)
+        except relink.Overflow as e:
+            raise SystemExit(f'{e}: скоротіть переклад рядків цієї зони')
+        problems = relink.verify(raw, new, table, rep)
+        if problems:
+            raise SystemExit(f'{zone}: {problems[:5]}')
+        (OUT / f'{zone}.ff').write_bytes(head + zlib.compress(new, 9))
+        report[zone] = rep
+        print(f'{zone}: ' + ', '.join(f"{r['padded']} байтів запасу" for r in rep))
+    (ROOT / 'work' / 'relink_report.json').write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding='utf-8')
 
-    ffwrite.write(OUT / 'localized_common.ff', sorted(sp.items()))
-    ffwrite.write(OUT / 'localized_ukrainian_mp.ff', sorted(mp.items()))
-    print('кампанія/зомбі:', len(sp), 'мультиплеєр:', len(mp))
-
-    # системні вікна Windows (MessageBoxA – кодова сторінка 1251), закінчення рядків – як в оригіналі
     eol = b'\r\n' if b'\r\n' in original('localization.txt').read_bytes() else b'\n'
     text = (ROOT / 'data/localization_uk.txt').read_text(encoding='utf-8').replace('\r\n', '\n')
     (OUT / 'localization.txt').write_bytes(encode(text, 'localization.txt').replace(b'\n', eol))
-
-    for zone, table in per_zone.items():
-        data = original(f'zone/english/{zone}.ff').read_bytes()
-        raw = bytearray(zlib.decompress(data[12:]))
-        done = 0
-        for run in locwalk.runs_of(bytes(raw)):
-            for e in run:
-                if e['vp'] not in (locwalk.INLINE, locwalk.SAVE) or e['value'] is None:
-                    continue
-                en = e['value'].decode('latin1')
-                if en not in table:
-                    continue
-                new = table[en]
-                old = e['value']
-                if len(new) > len(old):
-                    raise SystemExit(f'{zone}: «{new.decode("cp1251")}» довший за оригінал ({len(new)} > {len(old)})')
-                pad = len(old) - len(new)
-                new = b' ' * (pad // 2) + new + b' ' * (pad - pad // 2)
-                p = e['pos'] + 8
-                assert raw[p:p + len(old)] == old
-                raw[p:p + len(old)] = new
-                done += 1
-        if done < len(table):
-            raise SystemExit(f'{zone}: замінено {done} із {len(table)}')
-        (OUT / f'{zone}.ff').write_bytes(data[:12] + zlib.compress(bytes(raw), 9))
-        print(f'{zone}: замінено на місці {done}')
 
 
 if __name__ == '__main__':

@@ -2179,25 +2179,25 @@
   ]
  },
  "ZOMBIE_WEAPON_MOSIN_B_200@localized_nazi_zombie_asylum": {
-  "en": "Press &&1 to trade weapons",
+  "en": "Press & hold &&1 to buy Mosin-Nagant + Bayonet [Cost: 200]",
   "zones": [
    "localized_nazi_zombie_asylum"
   ]
  },
  "ZOMBIE_WEAPON_MOSIN_B_200@localized_nazi_zombie_factory": {
-  "en": "Zipline must be activated before use",
+  "en": "Press & hold &&1 to buy Mosin-Nagant + Bayonet [Cost: 200]",
   "zones": [
    "localized_nazi_zombie_factory"
   ]
  },
  "ZOMBIE_WEAPON_MOSIN_B_200@localized_nazi_zombie_sumpf": {
-  "en": "Zipline must be activated before use",
+  "en": "Press & hold &&1 to buy Mosin-Nagant + Bayonet [Cost: 200]",
   "zones": [
    "localized_nazi_zombie_sumpf"
   ]
  },
  "ZOMBIE_WEAPON_MOSIN_B_200@nazi_zombie_prototype": {
-  "en": "Press &&1 to trade weapons",
+  "en": "Press & hold &&1 to buy Mosin-Nagant + Bayonet [Cost: 200]",
   "zones": [
    "nazi_zombie_prototype"
   ]

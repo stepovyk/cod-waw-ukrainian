@@ -2,7 +2,7 @@
 python tools/verify_setup.py installed|original"""
 import sys, zlib, hashlib, pathlib
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from paths import GAME, BACKUP, REPLACED, ADDED, built
+from paths import GAME, REPLACED, ADDED, built, original
 
 state = sys.argv[1]
 
@@ -14,7 +14,7 @@ def content(path):
 
 bad = 0
 for rel in REPLACED:
-    want = content(built(rel) if state == 'installed' else BACKUP / rel)
+    want = content(built(rel) if state == 'installed' else original(rel))
     got = content(GAME / rel)
     ok = hashlib.sha256(want).digest() == hashlib.sha256(got).digest()
     bad += not ok

@@ -4,7 +4,7 @@
 
 Повна українська локалізація Call of Duty: World at War для ПК.
 
-**Версія:** 1.0.2 · **Гра:** 1.7 · **Автор:** Stepovyk
+**Версія:** 1.1.0 · **Гра:** 1.7 · **Автор:** Stepovyk
 
 **[Завантажити інсталятор](../../releases/latest)**
 
@@ -33,13 +33,17 @@
 
 ## Встановлення
 
-1. Завантажте `WaW-Ukrainian-1.0.2.zip` з [Releases](../../releases/latest) і розпакуйте.
+1. Завантажте `WaW-Ukrainian-1.1.0.zip` з [Releases](../../releases/latest) і розпакуйте.
 2. Закрийте гру й запустіть `WaW-Ukrainian-Setup.cmd`. Якщо Windows спитає, чи запускати файл, натисніть «Запустити».
 3. Перевірте теку гри (ту, де лежить `CoDWaW.exe`) і натисніть **«Встановити»**.
 
 Щоб повернути англійську, запустіть інсталятор ще раз і натисніть **«Видалити»**.
 
-Потрібна гра версії 1.7 з англійською мовою (диск або Steam). Інсталятор не містить файлів гри: він акуратно змінює лише ваші власні файли, перевіряє версію перед змінами й уміє все повернути назад. Це звичайний відкритий скрипт PowerShell (`WaW-Ukrainian.ps1`), його можна прочитати будь-яким редактором.
+Потрібна гра версії 1.7 з англійською мовою: Steam, диск, CB Launcher чи Plutonium. Exe гри інсталятор не чіпає, тож підходить будь-яка збірка. Він не містить файлів гри: акуратно змінює лише ваші власні архіви, перевіряє їх перед змінами й уміє все повернути назад. Це звичайний відкритий скрипт PowerShell (`WaW-Ukrainian.ps1`), його можна прочитати будь-яким редактором.
+
+Граєте через Plutonium чи CB Launcher? Не запускайте там перевірку файлів гри: вона поверне англійську. Якщо таке сталося, просто встановіть переклад ще раз.
+
+Стояла версія 1.0? Спершу видаліть її старим інсталятором, а тоді встановіть нову.
 
 ## Підтримати
 
@@ -58,7 +62,7 @@ python tools/install.py        # поставити в гру (оригінал�
 python tools/make_release.py   # зібрати інсталятор для гравців
 ```
 
-Переклад лежить у `data/uk/*.json`, правила перекладу й глосарій – у `docs/guide.md` і `data/glossary.json`. Шрифти будує `tools/build_fonts.py`, латки exe – `tools/exepatch.py`.
+Переклад лежить у `data/uk/*.json`, правила перекладу й глосарій – у `docs/guide.md` і `data/glossary.json`. Шрифти будує `tools/build_fonts.py`, рядки в архівах гри на місці англійських переписує `tools/relink.py`.
 
 ---
 
@@ -66,7 +70,7 @@ python tools/make_release.py   # зібрати інсталятор для гр
 
 A complete Ukrainian localization of Call of Duty: World at War (PC, v1.7): menus, campaign subtitles and objectives, Nazi Zombies, co-op, multiplayer, credits and Windows dialogs, with redrawn game fonts that include full Cyrillic. Voice-over stays English with Ukrainian subtitles.
 
-**Install:** download `WaW-Ukrainian-1.0.2.zip` from [Releases](../../releases/latest), unpack it, close the game, run `WaW-Ukrainian-Setup.cmd`, pick the game folder and press «Встановити» (Install). Press «Видалити» (Remove) to restore English. The installer is a plain, readable PowerShell script that ships no game files: it patches your own copy in place, verifies the game version first and can revert every change.
+**Install:** download `WaW-Ukrainian-1.1.0.zip` from [Releases](../../releases/latest), unpack it, close the game, run `WaW-Ukrainian-Setup.cmd`, pick the game folder and press «Встановити» (Install). Press «Видалити» (Remove) to restore English. Works with any v1.7 copy: Steam, retail, CB Launcher or Plutonium – the game executable is not touched. The installer is a plain, readable PowerShell script that ships no game files: it patches your own fastfiles in place, verifies them first and can revert every change. Plutonium / CB Launcher users: a game file verification restores English, just install again afterwards. Remove v1.0 with its own installer before installing this one.
 
 More Ukrainian translations: [stepovyk.github.io](https://stepovyk.github.io) · [Telegram](https://t.me/stepovyk_ua)
 

@@ -7,10 +7,11 @@
 Зони окремим файлом з тієї ж причини: евристика Bitdefender чіпляється до читання даних і розпакування в одному скрипті.
 
 WaW-Ukrainian.dat:
-  b'WAWUA1' u32 кількість_записів, далі записи:
+  b'WAWUA2' u32 кількість_записів, далі записи:
   u8 тип, u16 довжина шляху, шлях (utf-8, відносно теки гри)
-    тип 0 – латка сирого файлу (exe), тип 1 – латка розпакованої зони (.ff):
-        u32 кількість латок, далі [u32 зсув, u32 довжина, старі байти, нові байти]
+    тип 0 – латка сирого файлу, тип 1 – латка розпакованої зони (.ff):
+        u32 кількість латок, далі [u32 зсув, u32 довжина, старі байти, нові байти];
+        для зони ще u32 Adler-32 оригінальних і u32 Adler-32 нових розпакованих даних
     тип 2 – новий файл (у грі його немає): u32 розмір, дані
     тип 3 – заміна файлу з резервною копією (localization.txt): u32 розмір, дані
     тип 4 – ресурс самого інсталятора (banner.png, icon.png), у гру не ставиться: u32 розмір, дані
@@ -24,7 +25,7 @@ from paths import ROOT, REPLACED, ADDED, original, built
 
 REL = ROOT / 'work' / 'release'
 SRC = ROOT / 'tools' / 'installer'
-VERSION = '1.0.2'
+VERSION = '1.1.0'
 GAP = 16  # латки, ближчі за стільки байтів, зливаються
 
 
@@ -60,9 +61,7 @@ def pack():
     records = []
     for rel in REPLACED:
         orig, new = original(rel).read_bytes(), built(rel).read_bytes()
-        if rel.endswith('.exe'):
-            patches, kind = diff(orig, new), 0
-        elif rel.endswith('.ff'):
+        if rel.endswith('.ff'):
             ho, ro = unzone(orig)
             hn, rn = unzone(new)
             assert ho == hn
@@ -72,6 +71,7 @@ def pack():
             print(f'заміна   {rel}')
             continue
         body = b''.join(struct.pack('<II', off, len(o)) + o + n for off, o, n in patches)
+        body += struct.pack('<II', zlib.adler32(ro), zlib.adler32(rn))
         records.append(record(kind, rel, struct.pack('<I', len(patches)) + body))
         print(f'латка    {rel}: {len(patches)} місць, {sum(len(o) for _, o, _ in patches)} байтів')
     for rel in ADDED:
@@ -81,7 +81,7 @@ def pack():
     for name in 'banner.png', 'icon.png':
         data = (SRC / name).read_bytes()
         records.append(record(4, name, struct.pack('<I', len(data)) + data))
-    return b'WAWUA1' + struct.pack('<I', len(records)) + b''.join(records)
+    return b'WAWUA2' + struct.pack('<I', len(records)) + b''.join(records)
 
 
 def main():

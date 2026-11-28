@@ -1,9 +1,9 @@
-"""Повне збирання локалізації в work/out з оригінальних файлів гри: шрифти, рядки, пропатчені exe."""
+"""Повне збирання локалізації в work/out з оригінальних файлів гри: шрифти, рядки, тексти меню.
+Exe гри не змінюється."""
 import sys, shutil, pathlib, subprocess
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
-from paths import OUT, REPLACED, ADDED, original, built
-import exepatch
+from paths import OUT, REPLACED, ADDED, built
 
 TOOLS = ROOT / 'tools'
 
@@ -14,16 +14,14 @@ def run(script, *args):
 
 
 def main():
-    OUT.mkdir(parents=True, exist_ok=True)
+    if OUT.exists():
+        shutil.rmtree(OUT)
+    OUT.mkdir(parents=True)
     for f in sorted((ROOT / 'data' / 'uk').glob('*.json')):
         run('check_batch.py', f.stem.split('-')[0])
     run('build_fonts.py')
     run('build_strings.py')
     run('build_menus.py')
-    for exe in ('CoDWaW.exe', 'CoDWaWmp.exe'):
-        shutil.copyfile(original(exe), OUT / exe)
-        exepatch.apply(OUT / exe)
-        print('== exe', exe)
     missing = [r for r in REPLACED + ADDED if not built(r).exists()]
     if missing:
         sys.exit('не зібрано: ' + ', '.join(missing))
