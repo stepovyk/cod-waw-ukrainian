@@ -14,12 +14,10 @@ LITERALS = [
     ('Launch Without Mods', 'Запустити без модів', 'l'),
     ('Unable to apply settings while connected to a server.',
      'Не можна змінити налаштування, поки ви на сервері.', 'c'),
-    ('Yes', 'Так', 'l'),
 ]
 ZONES = {
     'ui': ['Change Stance', 'Launch Without Mods'],
     'common': ['Change Stance'],
-    'patch': ['Yes'],
     'ui_mp': ['Unable to apply settings while connected to a server.'],
     'common_mp': ['Unable to apply settings while connected to a server.'],
 }

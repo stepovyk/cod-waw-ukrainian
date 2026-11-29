@@ -15,17 +15,19 @@ WaW-Ukrainian.dat:
     тип 2 – новий файл (у грі його немає): u32 розмір, дані
     тип 3 – заміна файлу з резервною копією (localization.txt): u32 розмір, дані
     тип 4 – ресурс самого інсталятора (banner.png, icon.png), у гру не ставиться: u32 розмір, дані
+    тип 5 – зона, яку змінювала попередня версія, а тепер вона лишається оригінальною:
+        формат типу 1, інсталятор і встановленням, і видаленням повертає старі байти
 Інсталятор перевіряє SHA-256 усієї розпакованої зони, тож латає лише ту саму версію гри, а видалення
 повертає старі байти назад без резервних копій великих файлів.
 
 python tools/make_release.py   (після tools/build.py)"""
 import sys, struct, zlib, hashlib, pathlib, zipfile
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
-from paths import ROOT, REPLACED, ADDED, original, built
+from paths import ROOT, REPLACED, ADDED, LEGACY, original, built
 
 REL = ROOT / 'work' / 'release'
 SRC = ROOT / 'tools' / 'installer'
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 GAP = 16  # латки, ближчі за стільки байтів, зливаються
 
 
@@ -78,6 +80,9 @@ def pack():
         data = built(rel).read_bytes()
         records.append(record(2, rel, struct.pack('<I', len(data)) + data))
         print(f'новий    {rel}: {len(data)} байтів')
+    for rec in LEGACY:
+        records.append(b'\x05' + rec.read_bytes()[1:])
+        print(f'повернення {rec.stem}')
     for name in 'banner.png', 'icon.png':
         data = (SRC / name).read_bytes()
         records.append(record(4, name, struct.pack('<I', len(data)) + data))

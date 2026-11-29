@@ -7,16 +7,17 @@ BACKUP = ROOT / 'backup'   # оригінали змінених файлів г
 OUT = ROOT / 'work' / 'out'
 
 FONT_ZONES = ['code_post_gfx', 'localized_code_post_gfx_mp']
-MENU_ZONES = ['ui', 'common', 'patch', 'ui_mp', 'common_mp']
+MENU_ZONES = ['ui', 'common', 'ui_mp', 'common_mp']
+PROTECTED_ZONES = {'patch'}
 
 
 def string_zones():
-    """Зони, у яких є рядки для перекладу (з data/batches)."""
+    """Зони, у яких є рядки для перекладу (з data/batches), крім тих, що Plutonium звіряє з оригіналом."""
     zones = set()
     for f in glob.glob(str(ROOT / 'data' / 'batches' / '*.json')):
         for item in json.loads(pathlib.Path(f).read_text(encoding='utf-8')).values():
             zones.update(item['zones'])
-    return sorted(zones)
+    return sorted(zones - PROTECTED_ZONES)
 
 
 # змінювані файли гри (шлях відносно теки гри)
@@ -24,6 +25,7 @@ REPLACED = ['localization.txt'] + [f'zone/english/{z}.ff'
                                    for z in sorted(set(string_zones()) | set(FONT_ZONES) | set(MENU_ZONES))]
 # нові файли (у грі їх не було)
 ADDED = ['main/localized_english_iw07.iwd']
+LEGACY = sorted((ROOT / 'data' / 'legacy').glob('*.rec'))
 
 
 def original(rel):

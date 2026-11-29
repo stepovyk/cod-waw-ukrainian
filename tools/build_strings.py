@@ -1,7 +1,8 @@
 """Українські рядки – прямо в архівах гри, на місці англійських (tools/relink.py).
 
 Exe гри не змінюється, власних архівів немає: переклад працює з будь-якою збіркою 1.7
-(Steam, диск, CB Launcher, Plutonium). Кожна зона після переписування розбирається заново
+(Steam, диск, CB Launcher, Plutonium). patch.ff лишається оригінальним: Plutonium звіряє його
+з версією Steam. Кожна зона після переписування розбирається заново
 й звіряється з перекладом; поза рядками записів жоден байт не змінюється.
 Звіт (доповнення пробілами, рядки, що лишилися оригінальними) – work/relink_report.json.
 """
@@ -10,7 +11,7 @@ import collections, glob, json, pathlib, sys, zlib
 ROOT = pathlib.Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 import relink
-from paths import OUT, original
+from paths import OUT, PROTECTED_ZONES, original
 
 # посилання на рядок поза записами, оригінальний текст якого відомий і перекладений (див. data/batches)
 FORCE_INLINE = frozenset({'ZOMBIE_WEAPON_MOSIN_B_200'})
@@ -48,6 +49,8 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     report = {}
     for zone, table in sorted(tables().items()):
+        if zone in PROTECTED_ZONES:
+            continue
         data = source(zone).read_bytes()
         head, raw = relink.unzone(data)
         try:
