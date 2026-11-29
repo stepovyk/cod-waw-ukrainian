@@ -46,7 +46,7 @@
 
 Граєте через Plutonium чи CB Launcher? Не запускайте там перевірку файлів гри: вона поверне англійську. Якщо таке сталося, просто встановіть переклад ще раз. Файл патча 1.7 (`patch.ff`) лишається оригінальним, бо Plutonium перевіряє саме його, тож кілька назв із нього (зомбі-карти з доповнень, покращена зброя, позивні мультиплеєра) – англійською.
 
-Стояла версія 1.0? Спершу видаліть її старим інсталятором, а тоді встановіть нову. Версію 1.1.0 видаляти не треба: нова сама поверне `patch.ff` до оригіналу.
+Стояла версія 1.0? Спершу видаліть її старим інсталятором, а тоді встановіть нову. Версію 1.1.0 видаляти не треба: просто встановіть нову поверх неї.
 
 ## Підтримати
 
@@ -73,7 +73,7 @@ python tools/make_release.py   # зібрати інсталятор для гр
 
 A complete Ukrainian localization of Call of Duty: World at War (PC, v1.7): menus, campaign subtitles and objectives, Nazi Zombies, co-op, multiplayer, credits and Windows dialogs, with redrawn game fonts that include full Cyrillic. Voice-over stays English with Ukrainian subtitles.
 
-**Install:** download `WaW-Ukrainian-1.1.1.zip` from [Releases](../../releases/latest), unpack it, close the game, run `WaW-Ukrainian-Setup.cmd`, pick the game folder and press «Встановити» (Install). Press «Видалити» (Remove) to restore English. Works with any v1.7 copy: Steam, retail, CB Launcher or Plutonium – the game executable is not touched. The installer is a plain, readable PowerShell script that ships no game files: it patches your own fastfiles in place, verifies them first and can revert every change. Plutonium / CB Launcher users: a game file verification restores English, just install again afterwards. `patch.ff` is left untouched because Plutonium checks it, so a few names from it (DLC zombie maps, upgraded weapons, multiplayer callsigns) stay English. Remove v1.0 with its own installer before installing this one.
+**Install:** download `WaW-Ukrainian-1.1.1.zip` from [Releases](../../releases/latest), unpack it, close the game, run `WaW-Ukrainian-Setup.cmd`, pick the game folder and press «Встановити» (Install). Press «Видалити» (Remove) to restore English. Works with any v1.7 copy: Steam, retail, CB Launcher or Plutonium – the game executable is not touched. The installer is a plain, readable PowerShell script that ships no game files: it patches your own fastfiles in place, verifies them first and can revert every change. Plutonium / CB Launcher users: a game file verification restores English, just install again afterwards. `patch.ff` is left untouched because Plutonium checks it, so a few names from it (DLC zombie maps, upgraded weapons, multiplayer callsigns) stay English. Remove v1.0 with its own installer before installing this one; v1.1.0 can be updated in place.
 
 More Ukrainian translations: [stepovyk.github.io](https://stepovyk.github.io)  
 News: [Telegram](https://t.me/stepovyk_ua)

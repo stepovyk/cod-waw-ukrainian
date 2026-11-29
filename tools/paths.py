@@ -9,6 +9,7 @@ OUT = ROOT / 'work' / 'out'
 FONT_ZONES = ['code_post_gfx', 'localized_code_post_gfx_mp']
 MENU_ZONES = ['ui', 'common', 'ui_mp', 'common_mp']
 PROTECTED_ZONES = {'patch'}
+TEXT_BUDGET_ZONES = {'localized_code_post_gfx_mp', 'localized_common_mp'}
 
 
 def string_zones():

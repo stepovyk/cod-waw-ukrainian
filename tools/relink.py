@@ -126,7 +126,7 @@ def poisson_tail(lam, k):
     return max(1.0 - total, 0.0)
 
 
-def plan_run(run, base, table, hits_at, ft, earlier, name, force):
+def plan_run(run, base, table, hits_at, ft, earlier, name, force, share=True):
     lay, size = layout(run)
     known = base is not None
     hits = {}
@@ -181,8 +181,10 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
     cur = base if known else 0
     end = cur + size
 
-    def dup(v):
-        return v is not None and v in sources
+    allowance = collections.Counter(it['value'] for it in items if it['value'] is not None and it['e']['vp'] != INLINE)
+
+    def dup(it):
+        return it['value'] is not None and it['value'] in sources and (share or allowance[it['value']] > 0)
 
     def cost(it, inline):
         return (len(it['value']) + 1 if inline else 0) + len(it['name']) + 1
@@ -191,6 +193,8 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
         nonlocal cur
         it['inline'] = inline
         it['src'] = sources[it['value']] if (it['value'] is not None and not inline) else None
+        if it['src'] is not None and not share:
+            allowance[it['value']] -= 1
         if inline and known:
             sources.setdefault(it['value'], ('item', it))
         seq.append(it)
@@ -231,12 +235,18 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
     fixed = sorted((it for it in items if it['av'] or it['an']),
                    key=lambda it: it['av'][0] if it['av'] else it['an'][0])
     uniq = set(sources)
+    left = collections.Counter(allowance)
     total_free = 0
     for it in free:
         total_free += len(it['name']) + 1
-        if it['value'] is not None and it['value'] not in uniq:
-            total_free += len(it['value']) + 1
-            uniq.add(it['value'])
+        v = it['value']
+        if v is None:
+            continue
+        if v in uniq and (share or left[v] > 0):
+            left[v] -= 1
+        else:
+            total_free += len(v) + 1
+            uniq.add(v)
     space = size - sum(cost(it, it['av'] is not None or it['value'] is not None) for it in fixed)
     spare_left, space_left = max(space - total_free, 0), max(space, 1)
     tight = []
@@ -257,7 +267,7 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
             if not f['an'] and nxt and start + cost(f, True) > earliest(nxt) and f['value'] != f['e']['value']:
                 tight.append((f['e']['name'], earliest(nxt) - start - len(f['name']) - 2, f['value'].decode('cp1251')))
                 f['value'] = f['e']['value']
-        elif f['value'] is None or dup(f['value']):
+        elif f['value'] is None or dup(f):
             start, inline = f['an'][0], False
         elif any(it['value'] == f['value'] and cost(it, True) <= f['an'][0] - cur for it in free):
             src = next(it for it in free if it['value'] == f['value'] and cost(it, True) <= f['an'][0] - cur)
@@ -281,7 +291,7 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
         reserve = spare_left * gap // space_left
         group = forced
         for it in [it for it in free if it.get('early')]:
-            inl = it['value'] is not None and not dup(it['value'])
+            inl = it['value'] is not None and not dup(it)
             if cost(it, inl) <= start - cur:
                 free.remove(it)
                 place(it, inl)
@@ -290,7 +300,7 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
             room = start - cur - reserve
             best, best_cost = None, 0
             for it in free:
-                inl = it['value'] is not None and not dup(it['value'])
+                inl = it['value'] is not None and not dup(it)
                 c = cost(it, inl)
                 if best_cost < c <= room:
                     best, best_cost, best_inl = it, c, inl
@@ -312,7 +322,7 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
 
     group = []
     for it in sorted(free, key=lambda it: it['e']['pos']):
-        place(it, it['value'] is not None and not dup(it['value']))
+        place(it, it['value'] is not None and not dup(it))
         group.append(it)
     if cur > end:
         raise Overflow(f'{name}: бракує {cur - end} байтів', cur - end)
@@ -365,7 +375,7 @@ def plan_run(run, base, table, hits_at, ft, earlier, name, force):
                                      'held': held, 'padded': padded, 'tight': tight, 'held_from': held_from}
 
 
-def relink(raw, table, zone='', force=frozenset()):
+def relink(raw, table, zone='', force=frozenset(), share=True):
     """raw – розпакована зона; table – назва -> нове значення (байти в кодуванні гри). Повертає (зона, звіт)."""
     raw = bytearray(raw)
     runs = picked_runs(bytes(raw))
@@ -376,7 +386,7 @@ def relink(raw, table, zone='', force=frozenset()):
     for i, run in enumerate(runs):
         lay, _ = layout(run)
         base = find_base(run, lay, ft)
-        out, new_sources, rep = plan_run(run, base, table, hits_at, ft, earlier, f'{zone} прогін {i} ({len(run)})', force)
+        out, new_sources, rep = plan_run(run, base, table, hits_at, ft, earlier, f'{zone} прогін {i} ({len(run)})', force, share)
         start, stop = run[0]['pos'], run[-1]['end']
         assert len(out) == stop - start
         raw[start:stop] = out
@@ -455,3 +465,26 @@ def verify(old_raw, new_raw, table, report):
             if got is None or strip(got) != strip(table[e['name']]):
                 problems.append(f'{e["name"]}: {got!r}')
     return problems
+
+
+def text_length(raw):
+    """Сумарна довжина значень усіх записів так, як їх бачить гра (спільні рядки – для кожного запису)."""
+    runs = picked_runs(raw)
+    ft = foreign_targets(raw, runs)
+    strings, total = {}, 0
+    for run in runs:
+        lay, _ = layout(run)
+        base = find_base(run, lay, ft)
+        if base is not None:
+            for r, k, e in lay:
+                if k == 'v':
+                    strings[base + r] = e['value']
+    for run in runs:
+        for e in run:
+            if e['vp'] == 0:
+                continue
+            v = e['value'] if e['vp'] == INLINE else strings.get(target(e['vp']))
+            if v is None:
+                raise SystemExit(f'{e["name"]}: значення поза відомими прогонами')
+            total += len(v)
+    return total
